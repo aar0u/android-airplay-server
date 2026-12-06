@@ -372,8 +372,6 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "airplay:server").apply { acquire() }
 
-        nsdManager = NsdServiceManager(this).apply { acquireMulticastLock() }
-
         val hwAddr = getHwAddr()
         val keyFile = filesDir.resolve("airplay.pem").absolutePath
         val nohold = prefs[Prefs.ALLOW_NEW_CONN]
@@ -452,11 +450,12 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             add(MdnsService(resolvedName, "_airplay._tcp", port, airplayTxt))
         }
         if (prefs[Prefs.USB_ONLY]) {
-            usbAdvertiser = UsbMdnsAdvertiser(services) { iface, addr ->
-                log(if (iface == null) "USB link down" else "USB link up on $iface (${addr?.hostAddress})")
-            }.apply { start() }
+            _startDirectMdns(services)
         } else {
-            nsdManager?.register(services)
+            nsdManager = NsdServiceManager(this) { _startDirectMdns(services) }.apply {
+                acquireMulticastLock()
+                register(services)
+            }
         }
 
         _serverState.value = ServerState.RUNNING
@@ -465,6 +464,14 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         }
         promoteToForeground()
         log("Server started on port $port")
+    }
+
+    private fun _startDirectMdns(services: List<MdnsService>) {
+        if (nativeHandle == 0L || usbAdvertiser != null) return
+        log("Android mDNS unavailable; using direct mDNS")
+        usbAdvertiser = UsbMdnsAdvertiser(services) { iface, addr ->
+            log(if (iface == null) "mDNS link down" else "mDNS link up on $iface (${addr?.hostAddress})")
+        }.apply { start() }
     }
 
     private fun _orientationFollowsDevice(): Boolean =

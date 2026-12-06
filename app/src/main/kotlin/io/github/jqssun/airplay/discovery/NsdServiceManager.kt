@@ -8,11 +8,15 @@ import android.util.Log
 
 data class MdnsService(val name: String, val type: String, val port: Int, val txt: Map<String, String>)
 
-class NsdServiceManager(private val ctx: Context) {
+class NsdServiceManager(
+    private val ctx: Context,
+    private val onRegistrationFailure: () -> Unit = {},
+) {
 
     private val nsdManager = ctx.getSystemService(Context.NSD_SERVICE) as NsdManager
     private var multicastLock: WifiManager.MulticastLock? = null
     private val registrations = mutableListOf<NsdManager.RegistrationListener>()
+    private var registrationFailed = false
 
     fun acquireMulticastLock() {
         val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -37,6 +41,7 @@ class NsdServiceManager(private val ctx: Context) {
             }
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) {
                 Log.e(TAG, "${s.type} registration failed: $code")
+                _notifyRegistrationFailure()
             }
             override fun onServiceUnregistered(info: NsdServiceInfo) {
                 Log.i(TAG, "${s.type} unregistered")
@@ -45,8 +50,19 @@ class NsdServiceManager(private val ctx: Context) {
                 Log.e(TAG, "${s.type} unregister failed: $code")
             }
         }
-        nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
-        registrations += listener
+        try {
+            nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+            registrations += listener
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "${s.type} registration failed", e)
+            _notifyRegistrationFailure()
+        }
+    }
+
+    private fun _notifyRegistrationFailure() {
+        if (registrationFailed) return
+        registrationFailed = true
+        onRegistrationFailure()
     }
 
     fun release() {

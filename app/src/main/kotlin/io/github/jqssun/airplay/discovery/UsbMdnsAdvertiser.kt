@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 /**
- * mDNS responder for usb tether links (usb0/ncm0/rndis0) on Android 16 and below
+ * Direct mDNS responder for links where Android's NSD daemon is unavailable.
  */
 class UsbMdnsAdvertiser(
     private val services: List<MdnsService>,
@@ -339,7 +339,7 @@ class UsbMdnsAdvertiser(
 
     companion object {
         private const val TAG = "UsbMdnsAdvertiser"
-        private val USB_IFACE = Regex("(usb|rndis|ncm)\\d+")
+        private val USB_IFACE = Regex("(usb|rndis|ncm|eth|wlan)\\d+")
         private const val MDNS_PORT = 5353
         private val GROUP = InetSocketAddress(InetAddress.getByName("224.0.0.251"), MDNS_PORT)
         private const val SCAN_MS = 2000L
