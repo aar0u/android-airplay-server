@@ -449,9 +449,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             if (advertiseAudio) add(MdnsService(raopName, "_raop._tcp", port, raopTxt))
             add(MdnsService(resolvedName, "_airplay._tcp", port, airplayTxt))
         }
-        if (prefs[Prefs.USB_ONLY]) {
-            _startDirectMdns(services)
-        } else {
+        _startDirectMdns(services)
+        if (!prefs[Prefs.USB_ONLY]) {
             nsdManager = NsdServiceManager(this) { _startDirectMdns(services) }.apply {
                 acquireMulticastLock()
                 register(services)
@@ -468,7 +467,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     private fun _startDirectMdns(services: List<MdnsService>) {
         if (nativeHandle == 0L || usbAdvertiser != null) return
-        log("Android mDNS unavailable; using direct mDNS")
+        log("Starting direct mDNS advertiser")
         usbAdvertiser = UsbMdnsAdvertiser(services) { iface, addr ->
             log(if (iface == null) "mDNS link down" else "mDNS link up on $iface (${addr?.hostAddress})")
         }.apply { start() }
